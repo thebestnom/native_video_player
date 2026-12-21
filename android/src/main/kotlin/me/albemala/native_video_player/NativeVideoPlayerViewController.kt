@@ -16,6 +16,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import io.flutter.plugin.common.BinaryMessenger
@@ -31,7 +32,8 @@ class NativeVideoPlayerViewController(
     private val dataSourceFactory: ((Map<String, String>) -> DataSource.Factory)? = null,
 ) : PlatformView,
     NativeVideoPlayerApiDelegate,
-    Player.Listener {
+    Player.Listener,
+    AnalyticsListener {
 
     private val player: ExoPlayer
     private val view: SurfaceView
@@ -46,6 +48,7 @@ class NativeVideoPlayerViewController(
         api.delegate = this
         player = ExoPlayer.Builder(context).build()
         player.addListener(this)
+        player.addAnalyticsListener(this)
 
         view = SurfaceView(context)
         view.setBackgroundColor(0)
@@ -78,6 +81,7 @@ class NativeVideoPlayerViewController(
 
     override fun dispose() {
         player.removeListener(this)
+        player.removeAnalyticsListener(this)
         stopPositionUpdates()
         api.dispose()
         player.release()
@@ -147,6 +151,14 @@ class NativeVideoPlayerViewController(
         if (state == Player.STATE_ENDED) {
             return api.onPlaybackEnded()
         }
+    }
+
+    override fun onRenderedFirstFrame(
+        eventTime: AnalyticsListener.EventTime,
+        output: Any,
+        renderTimeMs: Long
+    ) {
+        api.onRenderedFirstFrame()
     }
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {
