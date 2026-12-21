@@ -44,6 +44,10 @@ class NativeVideoPlayerApi(
         channel.invokeMethod("onPlaybackReady", null)
     }
 
+    fun onRenderedFirstFrame() {
+        channel.invokeMethod("onRenderedFirstFrame", null)
+    }
+
     fun onPlaybackEnded() {
         channel.invokeMethod("onPlaybackEnded", null)
     }
