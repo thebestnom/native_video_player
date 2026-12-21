@@ -5,6 +5,7 @@ import 'package:native_video_player/src/video_source.dart';
 class NativeVideoPlayerApi {
   final int viewId;
   final void Function() onPlaybackReady;
+  final void Function() onRenderedFirstFrame;
   final void Function() onPlaybackEnded;
   final void Function(int) onPlaybackPositionChanged;
   final void Function(String?) onError;
@@ -13,6 +14,7 @@ class NativeVideoPlayerApi {
   NativeVideoPlayerApi({
     required this.viewId,
     required this.onPlaybackReady,
+    required this.onRenderedFirstFrame,
     required this.onPlaybackEnded,
     required this.onPlaybackPositionChanged,
     required this.onError,
@@ -30,6 +32,8 @@ class NativeVideoPlayerApi {
     switch (call.method) {
       case 'onPlaybackReady':
         onPlaybackReady();
+      case 'onRenderedFirstFrame':
+        onRenderedFirstFrame();
       case 'onPlaybackEnded':
         onPlaybackEnded();
       case 'onPlaybackPositionChanged':
