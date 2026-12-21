@@ -3,6 +3,7 @@ package me.albemala.native_video_player
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.TextureView
 import android.view.Gravity
 import android.view.View
@@ -52,6 +53,7 @@ class NativeVideoPlayerViewController(
     init {
         api.delegate = this
         player = ExoPlayer.Builder(context).build()
+        Log.d(TAG, "[$viewId] created player=${player.hashCode()}")
         player.addListener(this)
         player.addAnalyticsListener(this)
 
@@ -65,6 +67,7 @@ class NativeVideoPlayerViewController(
             positionUpdateHandler.post {
                 val pending = pendingFrameResult
                 if (pending != null && pendingFrameSeekProcessed && presentationTimeUs >= pendingFrameTargetUs) {
+                    Log.d(TAG, "[${player.hashCode()}] target frame rendered ptsUs=$presentationTimeUs targetUs=$pendingFrameTargetUs")
                     pendingFrameResult = null
                     pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
                     pendingFrameTimeout = null
@@ -95,6 +98,7 @@ class NativeVideoPlayerViewController(
     }
 
     override fun dispose() {
+        Log.d(TAG, "[${player.hashCode()}] dispose position=${player.currentPosition} state=${player.playbackState}")
         player.removeListener(this)
         player.removeAnalyticsListener(this)
         stopPositionUpdates()
@@ -106,6 +110,7 @@ class NativeVideoPlayerViewController(
     }
 
     override fun loadVideoSource(videoSource: VideoSource) {
+        Log.d(TAG, "[${player.hashCode()}] load source type=${videoSource.type} path=${videoSource.path}")
         val mediaItem = MediaItem.fromUri(videoSource.path)
         when (videoSource.type) {
             VideoSourceType.Asset, VideoSourceType.File -> player.setMediaItem(mediaItem)
@@ -129,10 +134,12 @@ class NativeVideoPlayerViewController(
     }
 
     override fun play() {
+        Log.d(TAG, "[${player.hashCode()}] play position=${player.currentPosition} state=${player.playbackState}")
         player.play()
     }
 
     override fun pause() {
+        Log.d(TAG, "[${player.hashCode()}] pause position=${player.currentPosition}")
         player.pause()
     }
 
@@ -149,6 +156,7 @@ class NativeVideoPlayerViewController(
     }
 
     override fun seekToAndWaitForFrame(position: Int, result: io.flutter.plugin.common.MethodChannel.Result) {
+        Log.d(TAG, "[${player.hashCode()}] seekAndWait requestedMs=$position currentMs=${player.currentPosition} state=${player.playbackState}")
         pendingFrameResult?.error("superseded", "A newer seek replaced this request", null)
         pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
         pendingFrameTargetUs = position.toLong() * 1000L
@@ -178,6 +186,7 @@ class NativeVideoPlayerViewController(
     }
 
     override fun onPlaybackStateChanged(@Player.State state: Int) {
+        Log.d(TAG, "[${player.hashCode()}] playbackState=$state position=${player.currentPosition}")
         if (state == Player.STATE_READY) {
             api.onPlaybackReady()
             startPositionUpdates()
@@ -189,6 +198,7 @@ class NativeVideoPlayerViewController(
     }
 
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        Log.d(TAG, "[${player.hashCode()}] discontinuity reason=$reason old=${oldPosition.positionMs} new=${newPosition.positionMs}")
         if (reason == Player.DISCONTINUITY_REASON_SEEK && pendingFrameResult != null) {
             pendingFrameSeekProcessed = true
         }
@@ -199,10 +209,12 @@ class NativeVideoPlayerViewController(
         output: Any,
         renderTimeMs: Long
     ) {
+        Log.d(TAG, "[${player.hashCode()}] first frame rendered")
         api.onRenderedFirstFrame()
     }
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {
+        Log.d(TAG, "[${player.hashCode()}] videoSize=${videoSize.width}x${videoSize.height}")
         if (videoSize.height <= 0) return
         aspectRatioLayout.setAspectRatio(
             (videoSize.width * videoSize.pixelWidthHeightRatio) / videoSize.height
@@ -213,6 +225,7 @@ class NativeVideoPlayerViewController(
     }
 
     override fun onPlayerError(error: PlaybackException) {
+        Log.e(TAG, "[${player.hashCode()}] playback error", error)
         if (error.cause == null) {
             api.onError(Error("Unknown playback error occurred"))
         } else {
@@ -240,5 +253,9 @@ class NativeVideoPlayerViewController(
             positionUpdateHandler.removeCallbacks(it)
             positionUpdateRunnable = null
         }
+    }
+
+    private companion object {
+        const val TAG = "MotionPhotoPlayer"
     }
 }
