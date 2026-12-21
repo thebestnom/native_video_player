@@ -3,7 +3,7 @@ package me.albemala.native_video_player
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.view.SurfaceView
+import android.view.TextureView
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -13,6 +13,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -36,13 +37,16 @@ class NativeVideoPlayerViewController(
     AnalyticsListener {
 
     private val player: ExoPlayer
-    private val view: SurfaceView
+    private val view: TextureView
     private val container: FrameLayout
     private val aspectRatioLayout: AspectRatioFrameLayout
 
     private val positionUpdateHandler = Handler(Looper.getMainLooper())
     private var positionUpdateRunnable: Runnable? = null
     private var lastPosition = -1L
+    private var pendingFrameResult: io.flutter.plugin.common.MethodChannel.Result? = null
+    private var pendingFrameTargetUs = 0L
+    private var pendingFrameTimeout: Runnable? = null
 
     init {
         api.delegate = this
@@ -50,13 +54,22 @@ class NativeVideoPlayerViewController(
         player.addListener(this)
         player.addAnalyticsListener(this)
 
-        view = SurfaceView(context)
+        view = TextureView(context)
         view.setBackgroundColor(0)
         view.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         )
-        player.setVideoSurfaceView(view)
+        player.setVideoTextureView(view)
+        player.setVideoFrameMetadataListener(VideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
+            val pending = pendingFrameResult
+            if (pending != null && presentationTimeUs >= pendingFrameTargetUs) {
+                pendingFrameResult = null
+                pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
+                pendingFrameTimeout = null
+                pending.success(null)
+            }
+        })
 
         aspectRatioLayout = AspectRatioFrameLayout(context)
         aspectRatioLayout.visibility = View.INVISIBLE
@@ -84,6 +97,9 @@ class NativeVideoPlayerViewController(
         player.removeAnalyticsListener(this)
         stopPositionUpdates()
         api.dispose()
+        pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
+        pendingFrameResult?.error("cancelled", "Video view disposed", null)
+        pendingFrameResult = null
         player.release()
     }
 
@@ -127,6 +143,22 @@ class NativeVideoPlayerViewController(
     }
 
     override fun seekTo(position: Int) {
+        player.seekTo(position.toLong())
+    }
+
+    override fun seekToAndWaitForFrame(position: Int, result: io.flutter.plugin.common.MethodChannel.Result) {
+        pendingFrameResult?.error("superseded", "A newer seek replaced this request", null)
+        pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
+        pendingFrameTargetUs = position.toLong() * 1000L
+        pendingFrameResult = result
+        val timeout = Runnable {
+            val pending = pendingFrameResult ?: return@Runnable
+            pendingFrameResult = null
+            pendingFrameTimeout = null
+            pending.error("frame_timeout", "Timed out waiting for the seeked video frame", null)
+        }
+        pendingFrameTimeout = timeout
+        positionUpdateHandler.postDelayed(timeout, 3000L)
         player.seekTo(position.toLong())
     }
 
