@@ -56,7 +56,6 @@ class NativeVideoPlayerViewController(
         player.addAnalyticsListener(this)
 
         view = TextureView(context)
-        view.setBackgroundColor(0)
         view.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
