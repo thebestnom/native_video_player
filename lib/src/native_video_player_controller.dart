@@ -173,6 +173,18 @@ class NativeVideoPlayerController with ChangeNotifier {
     }
   }
 
+  /// Seeks and waits until a frame at or after the requested timestamp is
+  /// submitted to the video output.
+  Future<void> seekToAndWaitForFrame(int milliseconds) async {
+    var position = milliseconds < 0 ? 0 : milliseconds;
+    final duration = videoInfo?.duration ?? 0;
+    if (position > duration) position = duration;
+    await _api.seekToAndWaitForFrame(position);
+    if (_playbackStatus != PlaybackStatus.playing) {
+      onPlaybackPositionChanged.value = position;
+    }
+  }
+
   /// Seeks the video forward by the given number of milliseconds.
   Future<void> seekForward(int milliseconds) async {
     final duration = videoInfo?.duration ?? 0;
