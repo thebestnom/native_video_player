@@ -93,10 +93,11 @@ class NativeVideoPlayerApi {
   }
 
   Future<void> seekTo(int position) async {
-    await _channel.invokeMethod<void>(
-      'seekTo',
-      position,
-    );
+    await _channel.invokeMethod<void>('seekTo', position);
+  }
+
+  Future<void> seekToAndWaitForFrame(int position) async {
+    await _channel.invokeMethod<void>('seekToAndWaitForFrame', position);
   }
 
   Future<int?> getPlaybackPosition() async {
