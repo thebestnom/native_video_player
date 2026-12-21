@@ -46,6 +46,7 @@ class NativeVideoPlayerViewController(
     private var lastPosition = -1L
     private var pendingFrameResult: io.flutter.plugin.common.MethodChannel.Result? = null
     private var pendingFrameTargetUs = 0L
+    private var pendingFrameSeekProcessed = false
     private var pendingFrameTimeout: Runnable? = null
 
     init {
@@ -62,12 +63,14 @@ class NativeVideoPlayerViewController(
         )
         player.setVideoTextureView(view)
         player.setVideoFrameMetadataListener(VideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
-            val pending = pendingFrameResult
-            if (pending != null && presentationTimeUs >= pendingFrameTargetUs) {
-                pendingFrameResult = null
-                pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
-                pendingFrameTimeout = null
-                pending.success(null)
+            positionUpdateHandler.post {
+                val pending = pendingFrameResult
+                if (pending != null && pendingFrameSeekProcessed && presentationTimeUs >= pendingFrameTargetUs) {
+                    pendingFrameResult = null
+                    pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
+                    pendingFrameTimeout = null
+                    pending.success(null)
+                }
             }
         })
 
@@ -150,6 +153,7 @@ class NativeVideoPlayerViewController(
         pendingFrameResult?.error("superseded", "A newer seek replaced this request", null)
         pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
         pendingFrameTargetUs = position.toLong() * 1000L
+        pendingFrameSeekProcessed = false
         pendingFrameResult = result
         val timeout = Runnable {
             val pending = pendingFrameResult ?: return@Runnable
@@ -182,6 +186,12 @@ class NativeVideoPlayerViewController(
 
         if (state == Player.STATE_ENDED) {
             return api.onPlaybackEnded()
+        }
+    }
+
+    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK && pendingFrameResult != null) {
+            pendingFrameSeekProcessed = true
         }
     }
 
