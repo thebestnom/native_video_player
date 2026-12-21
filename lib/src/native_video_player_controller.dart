@@ -30,6 +30,9 @@ class NativeVideoPlayerController with ChangeNotifier {
   /// At this point, [videoInfo] and [playbackInfo] are available.
   final onPlaybackReady = ChangeNotifier();
 
+  /// Emitted when ExoPlayer has rendered the first video frame to its output.
+  final onRenderedFirstFrame = ChangeNotifier();
+
   /// You can get the playback status also with [playbackInfo]
   final onPlaybackStatusChanged = ValueNotifier<PlaybackStatus>(
     PlaybackStatus.stopped,
@@ -74,6 +77,7 @@ class NativeVideoPlayerController with ChangeNotifier {
     _api = NativeVideoPlayerApi(
       viewId: viewId,
       onPlaybackReady: _onPlaybackReady,
+      onRenderedFirstFrame: _onRenderedFirstFrame,
       onPlaybackEnded: _onPlaybackEnded,
       onPlaybackPositionChanged: _onPlaybackPositionChanged,
       onError: _onError,
@@ -85,6 +89,10 @@ class NativeVideoPlayerController with ChangeNotifier {
     // Make sure the volume is reset to the correct value
     await setVolume(_volume);
     onPlaybackReady.notifyListeners();
+  }
+
+  void _onRenderedFirstFrame() {
+    onRenderedFirstFrame.notifyListeners();
   }
 
   void _onPlaybackEnded() {
