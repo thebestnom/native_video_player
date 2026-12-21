@@ -28,22 +28,27 @@ class NativeVideoPlayerApi {
     _channel.setMethodCallHandler(null);
   }
 
-  Future<dynamic> _handleMethodCall(MethodCall call) {
+  Future<dynamic> _handleMethodCall(MethodCall call) async {
     switch (call.method) {
       case 'onPlaybackReady':
         onPlaybackReady();
+        return;
       case 'onRenderedFirstFrame':
         onRenderedFirstFrame();
+        return;
       case 'onPlaybackEnded':
         onPlaybackEnded();
+        return;
       case 'onPlaybackPositionChanged':
         final position = call.arguments as int;
         onPlaybackPositionChanged(position);
+        return;
       case 'onError':
         // final errorCode = call.arguments['errorCode'] as int;
         // final errorMessage = call.arguments['errorMessage'] as String;
         final message = call.arguments as String;
         onError(message);
+        return;
     }
     throw UnsupportedError('Unrecognized method ${call.method}');
   }
