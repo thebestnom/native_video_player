@@ -20,9 +20,6 @@ interface NativeVideoPlayerApiDelegate {
     fun setLoop(loop: Boolean)
 }
 
-const val invalidArgumentsErrorCode = "invalid_argument"
-const val invalidArgumentsErrorMessage = "Invalid arguments"
-
 class NativeVideoPlayerApi(
     messenger: BinaryMessenger,
     viewId: Int
@@ -66,9 +63,9 @@ class NativeVideoPlayerApi(
         when (methodCall.method) {
             "loadVideoSource" -> {
                 val videoSourceAsMap = methodCall.arguments as? Map<*, *>
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 val videoSource = VideoSource.from(videoSourceAsMap)
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 delegate?.loadVideoSource(videoSource)
                 result.success(null)
             }
@@ -96,37 +93,37 @@ class NativeVideoPlayerApi(
             }
             "seekTo" -> {
                 val position = methodCall.arguments as? Int
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 delegate?.seekTo(position)
                 result.success(null)
             }
             "seekToAndWaitForFrame" -> {
                 val position = methodCall.arguments as? Int
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 val target = delegate ?: return result.error("unavailable", "Player is unavailable", null)
                 target.seekToAndWaitForFrame(position, result)
             }
             "setVideoOutputVisible" -> {
                 val visible = methodCall.arguments as? Boolean
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 delegate?.setVideoOutputVisible(visible)
                 result.success(null)
             }
             "setPlaybackSpeed" -> {
                 val speed = methodCall.arguments as? Double
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 delegate?.setPlaybackSpeed(speed)
                 result.success(null)
             }
             "setVolume" -> {
                 val volume = methodCall.arguments as? Double
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 delegate?.setVolume(volume)
                 result.success(null)
             }
             "setLoop" -> {
                 val loop = methodCall.arguments as? Boolean
-                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                    ?: return result.error("invalid_argument", "Invalid arguments", null)
                 delegate?.setLoop(loop)
                 result.success(null)
             }
