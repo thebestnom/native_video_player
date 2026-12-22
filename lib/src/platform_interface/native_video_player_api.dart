@@ -113,6 +113,10 @@ class NativeVideoPlayerApi {
     );
   }
 
+  Future<void> setVideoOutputVisible(bool visible) async {
+    await _channel.invokeMethod<void>('setVideoOutputVisible', visible);
+  }
+
   Future<void> setPlaybackSpeed(double speed) async {
     await _channel.invokeMethod<bool>(
       'setPlaybackSpeed',

@@ -14,7 +14,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -46,7 +45,7 @@ class NativeVideoPlayerViewController(
     private var positionUpdateRunnable: Runnable? = null
     private var lastPosition = -1L
     private var pendingFrameResult: io.flutter.plugin.common.MethodChannel.Result? = null
-    private var pendingFrameTargetUs = 0L
+    private var pendingFrameSurfaceDetached = false
     private var pendingFrameSeekProcessed = false
     private var pendingFrameTimeout: Runnable? = null
 
@@ -58,23 +57,14 @@ class NativeVideoPlayerViewController(
         player.addAnalyticsListener(this)
 
         view = TextureView(context)
+        // Start hidden. Motion Photo players are revealed only after a seeked frame
+        // has been rendered to a freshly attached output surface.
+        view.alpha = 0f
         view.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         )
         player.setVideoTextureView(view)
-        player.setVideoFrameMetadataListener(VideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
-            positionUpdateHandler.post {
-                val pending = pendingFrameResult
-                if (pending != null && pendingFrameSeekProcessed && presentationTimeUs >= pendingFrameTargetUs) {
-                    Log.d(TAG, "[${player.hashCode()}] target frame rendered ptsUs=$presentationTimeUs targetUs=$pendingFrameTargetUs")
-                    pendingFrameResult = null
-                    pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
-                    pendingFrameTimeout = null
-                    pending.success(null)
-                }
-            }
-        })
 
         aspectRatioLayout = AspectRatioFrameLayout(context)
         // Keep the TextureView attached and visible while the still photo overlays it.
@@ -162,7 +152,12 @@ class NativeVideoPlayerViewController(
         Log.d(TAG, "[${player.hashCode()}] seekAndWait requestedMs=$position currentMs=${player.currentPosition} state=${player.playbackState}")
         pendingFrameResult?.error("superseded", "A newer seek replaced this request", null)
         pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
-        pendingFrameTargetUs = position.toLong() * 1000L
+        // Detach the output while seeking. Reattaching it only after the
+        // seek discontinuity makes onRenderedFirstFrame refer to the target
+        // frame, rather than the stale frame from before the seek.
+        view.alpha = 0f
+        player.clearVideoTextureView(view)
+        pendingFrameSurfaceDetached = true
         pendingFrameSeekProcessed = false
         pendingFrameResult = result
         val timeout = Runnable {
@@ -174,6 +169,10 @@ class NativeVideoPlayerViewController(
         pendingFrameTimeout = timeout
         positionUpdateHandler.postDelayed(timeout, 3000L)
         player.seekTo(position.toLong())
+    }
+
+    override fun setVideoOutputVisible(visible: Boolean) {
+        view.alpha = if (visible) 1f else 0f
     }
 
     override fun setPlaybackSpeed(speed: Double) {
@@ -204,6 +203,11 @@ class NativeVideoPlayerViewController(
         Log.d(TAG, "[${player.hashCode()}] discontinuity reason=$reason old=${oldPosition.positionMs} new=${newPosition.positionMs}")
         if (reason == Player.DISCONTINUITY_REASON_SEEK && pendingFrameResult != null) {
             pendingFrameSeekProcessed = true
+            if (pendingFrameSurfaceDetached) {
+                pendingFrameSurfaceDetached = false
+                Log.d(TAG, "[${player.hashCode()}] seek processed; attaching output at ${newPosition.positionMs}ms")
+                player.setVideoTextureView(view)
+            }
         }
     }
 
@@ -214,6 +218,17 @@ class NativeVideoPlayerViewController(
     ) {
         Log.d(TAG, "[${player.hashCode()}] first frame rendered")
         api.onRenderedFirstFrame()
+        val pending = pendingFrameResult
+        if (pending != null && pendingFrameSeekProcessed) {
+            // This callback is emitted by Media3 only after a frame has actually
+            // been rendered to the newly attached TextureView output.
+            view.alpha = 1f
+            pendingFrameResult = null
+            pendingFrameTimeout?.let { positionUpdateHandler.removeCallbacks(it) }
+            pendingFrameTimeout = null
+            Log.d(TAG, "[${player.hashCode()}] revealed texture after seeked frame render")
+            pending.success(null)
+        }
     }
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {

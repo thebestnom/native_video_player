@@ -14,6 +14,7 @@ interface NativeVideoPlayerApiDelegate {
     fun isPlaying(): Boolean
     fun seekTo(position: Int)
     fun seekToAndWaitForFrame(position: Int, result: MethodChannel.Result)
+    fun setVideoOutputVisible(visible: Boolean)
     fun setPlaybackSpeed(speed: Double)
     fun setVolume(volume: Double)
     fun setLoop(loop: Boolean)
@@ -104,6 +105,12 @@ class NativeVideoPlayerApi(
                     ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
                 val target = delegate ?: return result.error("unavailable", "Player is unavailable", null)
                 target.seekToAndWaitForFrame(position, result)
+            }
+            "setVideoOutputVisible" -> {
+                val visible = methodCall.arguments as? Boolean
+                    ?: return result.error(invalidArgumentsErrorCode, invalidArgumentsErrorMessage, null)
+                delegate?.setVideoOutputVisible(visible)
+                result.success(null)
             }
             "setPlaybackSpeed" -> {
                 val speed = methodCall.arguments as? Double

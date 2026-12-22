@@ -202,6 +202,11 @@ class NativeVideoPlayerController with ChangeNotifier {
     await seekTo(newPlaybackPosition);
   }
 
+  /// Shows or hides the native video output without detaching its view.
+  Future<void> setVideoOutputVisible(bool visible) {
+    return _api.setVideoOutputVisible(visible);
+  }
+
   /// Sets the playback speed.
   /// The default value is 1.
   Future<void> setPlaybackSpeed(double speed) async {
