@@ -77,7 +77,10 @@ class NativeVideoPlayerViewController(
         })
 
         aspectRatioLayout = AspectRatioFrameLayout(context)
-        aspectRatioLayout.visibility = View.INVISIBLE
+        // Keep the TextureView attached and visible while the still photo overlays it.
+        // Hiding the layout until onVideoSizeChanged can prevent the first frame
+        // from being rendered on some Android TextureView implementations.
+        aspectRatioLayout.visibility = View.VISIBLE
         aspectRatioLayout.layoutParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT,
